@@ -18,7 +18,7 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - run: mkdir -p public && cp index.html presentazione.html public/
+      - run: mkdir -p public && cp index.html presentazione.html manifest.webmanifest icon.svg sw.js public/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
