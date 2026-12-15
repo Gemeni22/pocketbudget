@@ -22,7 +22,7 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar>*{width:auto}.toolbar select{max-width:170px}
 .notice{border:1px solid #354969;background:#13243a;border-radius:12px;padding:12px;color:#c7d7ef;font-size:13px;margin-top:14px}
 @media(max-width:650px){body{padding:13px}.cards{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.value{font-size:23px}.toolbar>*{flex:1}}
-@media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.cards .card:first-child{grid-column:1/-1}.card{padding:14px}.value{font-size:21px}}.chartrow{margin:12px 0}.charttrack{height:9px;background:var(--line);border-radius:20px;overflow:hidden}.chartfill{height:100%;background:var(--blue)}.premium{border-color:#8eb8ff}.price{font-size:30px;font-weight:800;color:var(--green)}@media print{body{background:white;color:black}.panel,.card{background:white;color:black;border:1px solid #ccc}button,form,.actions,.premium{display:none!important}.small,p,.label{color:#444}}</style><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"></head>
+@media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.cards .card:first-child{grid-column:1/-1}.card{padding:14px}.value{font-size:21px}}.chartrow{margin:12px 0}.charttrack{height:9px;background:var(--line);border-radius:20px;overflow:hidden}.chartfill{height:100%;background:var(--blue)}.premium{border-color:#8eb8ff}.price{font-size:30px;font-weight:800;color:var(--green)}@media print{body{background:white;color:black}.panel,.card{background:white;color:black;border:1px solid #ccc}button,form,.actions,.premium{display:none!important}.small,p,.label{color:#444}}.smartgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.smarttile{background:#0d1728;border:1px solid var(--line);border-radius:14px;padding:14px}.smarttile strong{display:block;font-size:23px;margin-top:8px}.smarthead{display:flex;justify-content:space-between;align-items:center;gap:8px}.smarttips{line-height:1.6;margin:14px 0 0;padding-left:20px}@media(max-width:650px){.smartgrid{grid-template-columns:1fr 1fr}.smarttile:first-child{grid-column:1/-1}}</style><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"></head>
 <body><main>
 <header class="top"><div><h1>PocketBudget</h1><p>Il tuo denaro, sotto controllo.</p></div><span class="pill">PREMIUM A VITA · 20 €</span></header><p class="notice">Installa PocketBudget: su iPhone apri Safari, tocca Condividi e Aggiungi alla schermata Home. Su Android usa il menu di Chrome e scegli Installa app o Aggiungi alla schermata Home.</p>
 <section class="cards">
@@ -30,7 +30,7 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 <div class="card"><div class="label">Entrate</div><div class="value green" id="income">€ 0,00</div></div>
 <div class="card"><div class="label">Uscite</div><div class="value red" id="expense">€ 0,00</div></div>
 </section>
-<div class="layout">
+<section class="panel" style="margin-bottom:14px;border-color:#39d98a"><div class="smarthead"><h2>PocketBudget Smart</h2><span class="pill">SMART INSIGHTS</span></div><p class="small">Analisi automatica locale · stime basate sui movimenti registrati</p><div class="smartgrid" style="margin-top:14px"><div class="smarttile"><span class="label">Disponibilità giornaliera residua</span><strong id="smartDaily">—</strong></div><div class="smarttile"><span class="label">Uscite previste a fine mese</span><strong id="smartForecast">—</strong></div><div class="smarttile"><span class="label">Stato del budget</span><strong id="smartHealth">—</strong></div></div><ul id="smartTips" class="smarttips"></ul></section><div class="layout">
 <section class="panel"><h2>Nuovo movimento</h2><form id="form">
 <input id="description" placeholder="Descrizione (es. spesa)" required maxlength="60">
 <input id="amount" type="number" min=".01" step=".01" placeholder="Importo in euro" required>
@@ -61,6 +61,22 @@ let selected=monthNow();
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function months(){let vals=[monthNow(),...state.items.map(x=>x.date.slice(0,7))];return [...new Set(vals)].sort().reverse()}
 function setupMonths(){let s=$('monthFilter');s.innerHTML='';months().forEach(m=>{let o=document.createElement('option');o.value=m;o.textContent=new Date(m+'-02').toLocaleDateString('it-IT',{month:'long',year:'numeric'});s.append(o)});if(!months().includes(selected))selected=monthNow();s.value=selected}
+function renderSmart(inc,out,cats){
+ const now=new Date(), days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(), elapsed=now.getDate(), remaining=days-elapsed+1, active=selected===monthNow();
+ const limit=Number(state.budget)||0, available=Math.max(0,Math.min(inc-out,limit>0?limit-out:Infinity));
+ const forecast=out/elapsed*days;
+ $('smartDaily').textContent=active&&inc>0?euro(available/remaining):'—';
+ $('smartForecast').textContent=active&&out>0?euro(forecast):'—';
+ const health=$('smartHealth');health.textContent=inc<=0?'Dati insufficienti':out>inc?'In deficit':limit>0&&out>limit?'Oltre limite':active&&limit>0&&forecast>limit?'Da monitorare':'In equilibrio';health.style.color=inc<=0?'var(--muted)':out>inc||limit>0&&out>limit?'var(--red)':active&&limit>0&&forecast>limit?'var(--blue)':'var(--green)';
+ const tips=[];if(!active)tips.push('Mese storico: le previsioni sono disponibili solo per il mese corrente.');
+ if(inc<=0)tips.push('Registra le entrate per stimare la disponibilità reale del mese.');
+ if(!limit)tips.push('Imposta un limite mensile per controllare meglio le spese.');
+ if(active&&limit>0&&forecast>limit)tips.push('Al ritmo attuale potresti superare il limite di '+euro(forecast-limit)+'. La stima lineare non considera spese future o ricorrenti.');
+ const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];if(top)tips.push('Categoria più costosa: '+top[0]+' ('+euro(top[1])+'). Valuta se contiene spese riducibili.');
+ if(state.target>0&&inc>out)tips.push('Il saldo positivo registrato copre il '+Math.min(100,Math.round((inc-out)/state.target*100))+'% del tuo obiettivo, prima delle spese future.');
+ if(!tips.length)tips.push('Aggiungi movimenti per ottenere suggerimenti più utili.');
+ $('smartTips').replaceChildren();tips.forEach(t=>{const li=document.createElement('li');li.textContent=t;$('smartTips').append(li)});
+}
 function render(){
  setupMonths();$('budget').value=state.budget||'';$('savingTarget').value=state.target||'';
  const current=state.items.filter(x=>x.date.slice(0,7)===selected);
@@ -74,6 +90,7 @@ function render(){
  $('savingText').textContent=state.target>0?`Obiettivo: ${euro(state.target)} · Saldo positivo del mese: ${euro(Math.max(0,inc-out))}`:'Imposta quanto vuoi mettere da parte.';
  const cats={};current.filter(x=>x.type==='expense').forEach(x=>{cats[x.category]=(cats[x.category]||0)+x.amount});$('chart').replaceChildren();Object.entries(cats).sort((a,b)=>b[1]-a[1]).forEach(([name,total])=>{const row=document.createElement('div');row.className='chartrow';const label=document.createElement('p');label.textContent=name+' · '+euro(total)+' · '+Math.round(total/out*100)+'%';const track=document.createElement('div');track.className='charttrack';const fill=document.createElement('div');fill.className='chartfill';fill.style.width=(total/out*100)+'%';track.append(fill);row.append(label,track);$('chart').append(row)});if(!out)$('chart').textContent='Aggiungi una spesa per vedere il grafico.';
  const surplus=inc-out;const rate=inc>0?Math.round(surplus/inc*100):0;const remaining=Math.max(0,state.target-Math.max(0,surplus));$('plan').textContent=inc<=0?'Inserisci le entrate per ottenere una stima.': 'Saldo mensile: '+euro(surplus)+' · Tasso di risparmio: '+rate+'%. '+(surplus<=0?'Le uscite raggiungono o superano le entrate. Controlla le categorie di spesa.':state.target>0?'Al ritmo di questo mese, mancano circa '+Math.ceil(remaining/surplus)+' mesi per raggiungere l’obiettivo, contando il saldo positivo del mese. Stima non garantita.':'Imposta un obiettivo di risparmio per calcolare i tempi.');
+ renderSmart(inc,out,cats);
  $('list').innerHTML='';if(!current.length){$('list').innerHTML='<p>Nessun movimento in questo mese.</p>';return}
  [...current].sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{let d=document.createElement('div');d.className='row';let l=document.createElement('div'),t=document.createElement('strong'),m=document.createElement('div'),r=document.createElement('strong');t.textContent=x.description;m.className='small';m.textContent=`${x.category} · ${new Date(x.date).toLocaleDateString('it-IT')}`;l.append(t,m);r.className=x.type==='income'?'green':'red';r.textContent=(x.type==='income'?'+':'−')+euro(x.amount);d.append(l,r);$('list').append(d)});
 }
