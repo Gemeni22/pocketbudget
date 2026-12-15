@@ -22,7 +22,7 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar>*{width:auto}.toolbar select{max-width:170px}
 .notice{border:1px solid #354969;background:#13243a;border-radius:12px;padding:12px;color:#c7d7ef;font-size:13px;margin-top:14px}
 @media(max-width:650px){body{padding:13px}.cards{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.value{font-size:23px}.toolbar>*{flex:1}}
-</style></head>
+@media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.cards .card:first-child{grid-column:1/-1}.card{padding:14px}.value{font-size:21px}}.chartrow{margin:12px 0}.charttrack{height:9px;background:var(--line);border-radius:20px;overflow:hidden}.chartfill{height:100%;background:var(--blue)}.premium{border-color:#8eb8ff}.price{font-size:30px;font-weight:800;color:var(--green)}@media print{body{background:white;color:black}.panel,.card{background:white;color:black;border:1px solid #ccc}button,form,.actions,.premium{display:none!important}.small,p,.label{color:#444}}</style></head>
 <body><main>
 <header class="top"><div><h1>PocketBudget</h1><p>Il tuo denaro, sotto controllo.</p></div><span class="pill">SEMPLICE · PRIVATO · GRATUITO</span></header>
 <section class="cards">
@@ -43,7 +43,7 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 <label class="small" for="savingTarget">Obiettivo di risparmio (€)</label><input id="savingTarget" type="number" min="0" step="1" placeholder="Es. 1000">
 <div class="small" id="savingText">Imposta quanto vuoi mettere da parte.</div></section>
 </div>
-<section class="panel" style="margin-top:14px">
+<section class="panel" style="margin-top:14px"><h2>Analisi delle spese</h2><div id="chart"></div></section><section class="panel" style="margin-top:14px"><h2>Piano di risparmio</h2><div id="plan"></div><button class="secondary" style="margin-top:12px" id="report">Stampa / salva report PDF</button></section><section class="panel premium" style="margin-top:14px"><h2>PocketBudget Premium · in preparazione</h2><div class="price">4,99 €</div><p>Prezzo indicativo una tantum. Le nuove analisi sono disponibili gratuitamente durante la fase di prova. Nessun pagamento viene richiesto.</p></section><section class="panel" style="margin-top:14px">
 <div class="top" style="margin:0 0 8px"><h2 style="margin:0">Movimenti</h2><div class="toolbar"><select id="monthFilter" aria-label="Filtra mese"></select><button class="secondary" id="export" type="button">Esporta CSV</button></div></div>
 <div id="list"><p>Nessun movimento inserito.</p></div>
 <div class="actions"><button class="secondary" id="backup" type="button">Scarica backup</button><button class="secondary" id="restore" type="button">Ripristina backup</button><input id="fileInput" type="file" accept="application/json" hidden></div>
@@ -72,6 +72,8 @@ function render(){
  let pct=state.budget>0?Math.min(100,out/state.budget*100):0;$('bar').style.width=pct+'%';$('bar').style.background=out>state.budget?'var(--red)':'var(--green)';
  $('budgetHint').textContent=state.budget<=0?'Imposta un limite per iniziare.':out>state.budget?'Hai superato il limite.':`Ti restano ${euro(state.budget-out)}.`;
  $('savingText').textContent=state.target>0?`Obiettivo: ${euro(state.target)} · Saldo positivo del mese: ${euro(Math.max(0,inc-out))}`:'Imposta quanto vuoi mettere da parte.';
+ const cats={};current.filter(x=>x.type==='expense').forEach(x=>{cats[x.category]=(cats[x.category]||0)+x.amount});$('chart').replaceChildren();Object.entries(cats).sort((a,b)=>b[1]-a[1]).forEach(([name,total])=>{const row=document.createElement('div');row.className='chartrow';const label=document.createElement('p');label.textContent=name+' · '+euro(total)+' · '+Math.round(total/out*100)+'%';const track=document.createElement('div');track.className='charttrack';const fill=document.createElement('div');fill.className='chartfill';fill.style.width=(total/out*100)+'%';track.append(fill);row.append(label,track);$('chart').append(row)});if(!out)$('chart').textContent='Aggiungi una spesa per vedere il grafico.';
+ const surplus=inc-out;const rate=inc>0?Math.round(surplus/inc*100):0;const remaining=Math.max(0,state.target-Math.max(0,surplus));$('plan').textContent=inc<=0?'Inserisci le entrate per ottenere una stima.': 'Saldo mensile: '+euro(surplus)+' · Tasso di risparmio: '+rate+'%. '+(surplus<=0?'Le uscite raggiungono o superano le entrate. Controlla le categorie di spesa.':state.target>0?'Al ritmo di questo mese, mancano circa '+Math.ceil(remaining/surplus)+' mesi per raggiungere l’obiettivo, contando il saldo positivo del mese. Stima non garantita.':'Imposta un obiettivo di risparmio per calcolare i tempi.');
  $('list').innerHTML='';if(!current.length){$('list').innerHTML='<p>Nessun movimento in questo mese.</p>';return}
  [...current].sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{let d=document.createElement('div');d.className='row';let l=document.createElement('div'),t=document.createElement('strong'),m=document.createElement('div'),r=document.createElement('strong');t.textContent=x.description;m.className='small';m.textContent=`${x.category} · ${new Date(x.date).toLocaleDateString('it-IT')}`;l.append(t,m);r.className=x.type==='income'?'green':'red';r.textContent=(x.type==='income'?'+':'−')+euro(x.amount);d.append(l,r);$('list').append(d)});
 }
@@ -83,5 +85,6 @@ $('export').addEventListener('click',()=>{let rows=[['Data','Descrizione','Tipo'
 $('backup').addEventListener('click',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='pocketbudget-backup.json';a.click();URL.revokeObjectURL(a.href)});
 $('restore').addEventListener('click',()=>$('fileInput').click());
 $('fileInput').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.items)||typeof x.budget!=='number'||typeof x.target!=='number')throw Error();if(confirm('Sostituire i dati attuali con il backup?')){state=x;persist()}}catch(err){alert('Backup non valido.')}e.target.value=''});
+$('report').addEventListener('click',()=>window.print());
 render();
 </script></body></html>
