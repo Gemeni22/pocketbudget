@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>PocketBudget — Il tuo budget, semplice</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d30;--muted:#91a0b7;--text:#f4f7fb;--green:#39d98a;--red:#ff7185;--line:#26344b;--blue:#8eb8ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101c2d);font:16px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);padding:18px}
+main{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:28px;margin:0}p{color:var(--muted);margin:5px 0}.pill{border:1px solid var(--line);border-radius:99px;padding:8px 12px;color:var(--green);font-size:12px;letter-spacing:.06em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.card,.panel{background:rgba(18,29,48,.96);border:1px solid var(--line);border-radius:18px;padding:17px}
+.label{font-size:13px;color:var(--muted)}.value{font-size:25px;font-weight:760;margin-top:8px}
+.green{color:var(--green)}.red{color:var(--red)}.layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+h2{font-size:18px;margin:0 0 14px}form{display:grid;gap:10px}
+input,select,button{font:inherit;border-radius:11px;padding:12px;border:1px solid var(--line);background:#0d1728;color:var(--text);width:100%}
+button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:pointer}button.secondary{background:#1b2a41;color:var(--text);border:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.small{font-size:12px;color:var(--muted)}.progress{height:10px;background:#26344b;border-radius:20px;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:var(--green);transition:width .2s}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:120px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar>*{width:auto}.toolbar select{max-width:170px}
+.notice{border:1px solid #354969;background:#13243a;border-radius:12px;padding:12px;color:#c7d7ef;font-size:13px;margin-top:14px}
+@media(max-width:650px){body{padding:13px}.cards{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.value{font-size:23px}.toolbar>*{flex:1}}
+</style></head>
+<body><main>
+<header class="top"><div><h1>PocketBudget</h1><p>Il tuo denaro, sotto controllo.</p></div><span class="pill">SEMPLICE · PRIVATO · GRATUITO</span></header>
+<section class="cards">
+<div class="card"><div class="label">Saldo del mese</div><div class="value" id="balance">€ 0,00</div></div>
+<div class="card"><div class="label">Entrate</div><div class="value green" id="income">€ 0,00</div></div>
+<div class="card"><div class="label">Uscite</div><div class="value red" id="expense">€ 0,00</div></div>
+</section>
+<div class="layout">
+<section class="panel"><h2>Nuovo movimento</h2><form id="form">
+<input id="description" placeholder="Descrizione (es. spesa)" required maxlength="60">
+<input id="amount" type="number" min=".01" step=".01" placeholder="Importo in euro" required>
+<select id="type"><option value="expense">Uscita</option><option value="income">Entrata</option></select>
+<select id="category"><option>Casa</option><option>Alimentari</option><option>Trasporti</option><option>Svago</option><option>Salute</option><option>Stipendio</option><option>Lavoro</option><option>Altro</option></select>
+<button type="submit">Aggiungi movimento</button></form></section>
+<section class="panel"><h2>Obiettivi</h2><label class="small" for="budget">Limite di spesa mensile (€)</label><input id="budget" type="number" min="0" step="1" placeholder="Es. 800">
+<div class="progress"><div class="bar" id="bar"></div></div><div class="row"><span class="small">Speso / limite</span><strong id="budgetText">€ 0 / € 0</strong></div><div class="small" id="budgetHint">Imposta un limite per iniziare.</div>
+<hr style="border:0;border-top:1px solid var(--line);margin:15px 0">
+<label class="small" for="savingTarget">Obiettivo di risparmio (€)</label><input id="savingTarget" type="number" min="0" step="1" placeholder="Es. 1000">
+<div class="small" id="savingText">Imposta quanto vuoi mettere da parte.</div></section>
+</div>
+<section class="panel" style="margin-top:14px">
+<div class="top" style="margin:0 0 8px"><h2 style="margin:0">Movimenti</h2><div class="toolbar"><select id="monthFilter" aria-label="Filtra mese"></select><button class="secondary" id="export" type="button">Esporta CSV</button></div></div>
+<div id="list"><p>Nessun movimento inserito.</p></div>
+<div class="actions"><button class="secondary" id="backup" type="button">Scarica backup</button><button class="secondary" id="restore" type="button">Ripristina backup</button><input id="fileInput" type="file" accept="application/json" hidden></div>
+<div class="notice">I dati sono salvati solo nel browser di questo dispositivo. Non inserire password, dati bancari o informazioni riservate. Esporta periodicamente un backup per non perdere i dati.</div>
+</section>
+<footer class="small" style="text-align:center;margin:18px 0">PocketBudget non è un servizio bancario né offre consulenza finanziaria.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='pocketbudget_release_v2';
+let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
+if(!state||!Array.isArray(state.items))state={items:[],budget:0,target:0};
+const euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(n);
+const monthNow=()=>new Date().toISOString().slice(0,7);
+let selected=monthNow();
+function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function months(){let vals=[monthNow(),...state.items.map(x=>x.date.slice(0,7))];return [...new Set(vals)].sort().reverse()}
+function setupMonths(){let s=$('monthFilter');s.innerHTML='';months().forEach(m=>{let o=document.createElement('option');o.value=m;o.textContent=new Date(m+'-02').toLocaleDateString('it-IT',{month:'long',year:'numeric'});s.append(o)});if(!months().includes(selected))selected=monthNow();s.value=selected}
+function render(){
+ setupMonths();$('budget').value=state.budget||'';$('savingTarget').value=state.target||'';
+ const current=state.items.filter(x=>x.date.slice(0,7)===selected);
+ const inc=current.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
+ const out=current.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+ $('balance').textContent=euro(inc-out);$('income').textContent=euro(inc);$('expense').textContent=euro(out);
+ $('balance').className='value '+(inc-out>=0?'green':'red');
+ $('budgetText').textContent=`${euro(out)} / ${euro(state.budget)}`;
+ let pct=state.budget>0?Math.min(100,out/state.budget*100):0;$('bar').style.width=pct+'%';$('bar').style.background=out>state.budget?'var(--red)':'var(--green)';
+ $('budgetHint').textContent=state.budget<=0?'Imposta un limite per iniziare.':out>state.budget?'Hai superato il limite.':`Ti restano ${euro(state.budget-out)}.`;
+ $('savingText').textContent=state.target>0?`Obiettivo: ${euro(state.target)} · Saldo positivo del mese: ${euro(Math.max(0,inc-out))}`:'Imposta quanto vuoi mettere da parte.';
+ $('list').innerHTML='';if(!current.length){$('list').innerHTML='<p>Nessun movimento in questo mese.</p>';return}
+ [...current].sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{let d=document.createElement('div');d.className='row';let l=document.createElement('div'),t=document.createElement('strong'),m=document.createElement('div'),r=document.createElement('strong');t.textContent=x.description;m.className='small';m.textContent=`${x.category} · ${new Date(x.date).toLocaleDateString('it-IT')}`;l.append(t,m);r.className=x.type==='income'?'green':'red';r.textContent=(x.type==='income'?'+':'−')+euro(x.amount);d.append(l,r);$('list').append(d)});
+}
+$('form').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value),description=$('description').value.trim();if(!description||!Number.isFinite(amount)||amount<=0)return;state.items.push({description,amount,type:$('type').value,category:$('category').value,date:new Date().toISOString()});$('form').reset();selected=monthNow();persist()});
+$('budget').addEventListener('change',()=>{state.budget=Math.max(0,Number($('budget').value)||0);persist()});
+$('savingTarget').addEventListener('change',()=>{state.target=Math.max(0,Number($('savingTarget').value)||0);persist()});
+$('monthFilter').addEventListener('change',e=>{selected=e.target.value;render()});
+$('export').addEventListener('click',()=>{let rows=[['Data','Descrizione','Tipo','Categoria','Importo'],...state.items.filter(x=>x.date.slice(0,7)===selected).map(x=>[x.date,x.description,x.type,x.category,x.amount])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='pocketbudget-'+selected+'.csv';a.click();URL.revokeObjectURL(a.href)});
+$('backup').addEventListener('click',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='pocketbudget-backup.json';a.click();URL.revokeObjectURL(a.href)});
+$('restore').addEventListener('click',()=>$('fileInput').click());
+$('fileInput').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.items)||typeof x.budget!=='number'||typeof x.target!=='number')throw Error();if(confirm('Sostituire i dati attuali con il backup?')){state=x;persist()}}catch(err){alert('Backup non valido.')}e.target.value=''});
+render();
+</script></body></html>
