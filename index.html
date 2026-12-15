@@ -26,7 +26,7 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 <body><main>
 <header class="top"><div><h1>PocketBudget</h1><p>Il tuo denaro, sotto controllo.</p></div><span class="pill">PREMIUM A VITA · 20 €</span></header><p class="notice">Installa PocketBudget: su iPhone apri Safari, tocca Condividi e Aggiungi alla schermata Home. Su Android usa il menu di Chrome e scegli Installa app o Aggiungi alla schermata Home.</p>
 <section class="cards">
-<div class="card"><div class="label">Saldo del mese</div><div class="value" id="balance">€ 0,00</div></div>
+<div class="card"><div class="label">Saldo del mese</div><div class="value" id="balance">€ 0,00</div><button type="button" class="secondary" id="openingEdit" style="margin-top:12px">Imposta saldo iniziale</button></div>
 <div class="card"><div class="label">Entrate</div><div class="value green" id="income">€ 0,00</div></div>
 <div class="card"><div class="label">Uscite</div><div class="value red" id="expense">€ 0,00</div></div>
 </section>
@@ -56,16 +56,17 @@ const $=id=>document.getElementById(id), KEY='pocketbudget_release_v2';
 let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
 if(!state||!Array.isArray(state.items))state={items:[],budget:0,target:0};
 const euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(n);
-const monthNow=()=>new Date().toISOString().slice(0,7);
+const monthNow=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const opening=()=>Number(state.opening?.[selected])||0;
 let selected=monthNow();
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
-function months(){let vals=[monthNow(),...state.items.map(x=>x.date.slice(0,7))];return [...new Set(vals)].sort().reverse()}
+function months(){let vals=[monthNow(),...Object.keys(state.opening||{}),...state.items.map(x=>x.date.slice(0,7))];return [...new Set(vals)].sort().reverse()}
 function setupMonths(){let s=$('monthFilter');s.innerHTML='';months().forEach(m=>{let o=document.createElement('option');o.value=m;o.textContent=new Date(m+'-02').toLocaleDateString('it-IT',{month:'long',year:'numeric'});s.append(o)});if(!months().includes(selected))selected=monthNow();s.value=selected}
 function renderSmart(inc,out,cats){
  const now=new Date(), days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(), elapsed=now.getDate(), remaining=days-elapsed+1, active=selected===monthNow();
- const limit=Number(state.budget)||0, available=Math.max(0,Math.min(inc-out,limit>0?limit-out:Infinity));
+ const limit=Number(state.budget)||0, available=Math.max(0,Math.min(opening()+inc-out,limit>0?limit-out:Infinity));
  const forecast=out/elapsed*days;
- $('smartDaily').textContent=active&&inc>0?euro(available/remaining):'—';
+ $('smartDaily').textContent=active&&(inc>0||opening()>0)?euro(available/remaining):'—';
  $('smartForecast').textContent=active&&out>0?euro(forecast):'—';
  const health=$('smartHealth');health.textContent=inc<=0?'Dati insufficienti':out>inc?'In deficit':limit>0&&out>limit?'Oltre limite':active&&limit>0&&forecast>limit?'Da monitorare':'In equilibrio';health.style.color=inc<=0?'var(--muted)':out>inc||limit>0&&out>limit?'var(--red)':active&&limit>0&&forecast>limit?'var(--blue)':'var(--green)';
  const tips=[];if(!active)tips.push('Mese storico: le previsioni sono disponibili solo per il mese corrente.');
@@ -82,8 +83,8 @@ function render(){
  const current=state.items.filter(x=>x.date.slice(0,7)===selected);
  const inc=current.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
  const out=current.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
- $('balance').textContent=euro(inc-out);$('income').textContent=euro(inc);$('expense').textContent=euro(out);
- $('balance').className='value '+(inc-out>=0?'green':'red');
+ $('balance').textContent=euro(opening()+inc-out);$('income').textContent=euro(inc);$('expense').textContent=euro(out);
+ $('balance').className='value '+(opening()+inc-out>=0?'green':'red');
  $('budgetText').textContent=`${euro(out)} / ${euro(state.budget)}`;
  let pct=state.budget>0?Math.min(100,out/state.budget*100):0;$('bar').style.width=pct+'%';$('bar').style.background=out>state.budget?'var(--red)':'var(--green)';
  $('budgetHint').textContent=state.budget<=0?'Imposta un limite per iniziare.':out>state.budget?'Hai superato il limite.':`Ti restano ${euro(state.budget-out)}.`;
@@ -94,6 +95,7 @@ function render(){
  $('list').innerHTML='';if(!current.length){$('list').innerHTML='<p>Nessun movimento in questo mese.</p>';return}
  [...current].sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{let d=document.createElement('div');d.className='row';let l=document.createElement('div'),t=document.createElement('strong'),m=document.createElement('div'),r=document.createElement('strong');t.textContent=x.description;m.className='small';m.textContent=`${x.category} · ${new Date(x.date).toLocaleDateString('it-IT')}`;l.append(t,m);r.className=x.type==='income'?'green':'red';r.textContent=(x.type==='income'?'+':'−')+euro(x.amount);d.append(l,r);$('list').append(d)});
 }
+$('openingEdit').addEventListener('click',()=>{const raw=prompt('Saldo iniziale del mese selezionato, prima dei movimenti registrati (€)',String(opening()));if(raw===null)return;const value=Number(raw.trim().replace(',','.'));if(!raw.trim()||!Number.isFinite(value)){alert('Inserisci un importo valido.');return}state.opening={...state.opening,[selected]:Math.round(value*100)/100};persist()});
 $('form').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value),description=$('description').value.trim();if(!description||!Number.isFinite(amount)||amount<=0)return;state.items.push({description,amount,type:$('type').value,category:$('category').value,date:new Date().toISOString()});$('form').reset();selected=monthNow();persist()});
 $('budget').addEventListener('change',()=>{state.budget=Math.max(0,Number($('budget').value)||0);persist()});
 $('savingTarget').addEventListener('change',()=>{state.target=Math.max(0,Number($('savingTarget').value)||0);persist()});
