@@ -23,7 +23,7 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 .notice{border:1px solid #354969;background:#13243a;border-radius:12px;padding:12px;color:#c7d7ef;font-size:13px;margin-top:14px}
 @media(max-width:650px){body{padding:13px}.cards{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.value{font-size:23px}.toolbar>*{flex:1}}
 @media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.cards .card:first-child{grid-column:1/-1}.card{padding:14px}.value{font-size:21px}}.chartrow{margin:12px 0}.charttrack{height:9px;background:var(--line);border-radius:20px;overflow:hidden}.chartfill{height:100%;background:var(--blue)}.premium{border-color:#8eb8ff}.price{font-size:30px;font-weight:800;color:var(--green)}@media print{body{background:white;color:black}.panel,.card{background:white;color:black;border:1px solid #ccc}button,form,.actions,.premium{display:none!important}.small,p,.label{color:#444}}.smartgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.smarttile{background:#0d1728;border:1px solid var(--line);border-radius:14px;padding:14px}.smarttile strong{display:block;font-size:23px;margin-top:8px}.smarthead{display:flex;justify-content:space-between;align-items:center;gap:8px}.smarttips{line-height:1.6;margin:14px 0 0;padding-left:20px}@media(max-width:650px){.smartgrid{grid-template-columns:1fr 1fr}.smarttile:first-child{grid-column:1/-1}}body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}section[id],header[id]{scroll-margin-top:16px}.bottomnav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:#101b2c;border-top:1px solid var(--line);display:flex;justify-content:center;padding:8px 4px calc(8px + env(safe-area-inset-bottom));gap:4px}.bottomnav a{flex:1;max-width:160px;text-align:center;color:var(--muted);text-decoration:none;font-size:11px;padding:8px 2px;border-radius:10px}.bottomnav a span{display:block;font-size:22px;line-height:1.2;margin-bottom:4px}.bottomnav a.active{color:var(--green);background:#1b2a41}@media print{.bottomnav{display:none}body{padding-bottom:0}}[data-page][hidden]{display:none!important}.layout{display:contents}main>[data-page],.layout>[data-page]{margin-bottom:14px}@media print{[data-page][hidden]{display:block!important}.cards[data-page][hidden]{display:grid!important}}</style><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"></head>
-<body><main>
+<body><main><section class="panel" style="margin-bottom:14px"><h2>Account e cloud</h2><form id="cloudForm"><input id="cloudEmail" type="email" placeholder="Email" required autocomplete="email"><input id="cloudPassword" type="password" placeholder="Password" required minlength="8" autocomplete="current-password"><button type="submit">Accedi</button><button type="button" class="secondary" id="cloudRegister">Registrati</button></form><div class="actions"><button type="button" id="cloudSync" hidden>Sincronizza</button><button type="button" id="cloudLogout" hidden class="secondary">Esci</button></div><p id="cloudStatus" aria-live="polite" class="small">Modalità locale</p></section>
 <header class="top" id="home"><div><h1>PocketBudget</h1><p>Il tuo denaro, sotto controllo.</p></div><span class="pill">PREMIUM A VITA · 20 €</span></header><p data-page="home" class="notice">Installa PocketBudget: su iPhone apri Safari, tocca Condividi e Aggiungi alla schermata Home. Su Android usa il menu di Chrome e scegli Installa app o Aggiungi alla schermata Home.</p>
 <section data-page="home" class="cards">
 <div class="card"><div class="label">Saldo del mese</div><div class="value" id="balance">€ 0,00</div><button type="button" class="secondary" id="openingEdit" style="margin-top:12px">Imposta saldo iniziale</button></div>
@@ -47,10 +47,11 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 <div class="top" style="margin:0 0 8px"><h2 style="margin:0">Movimenti</h2><div class="toolbar"><select id="monthFilter" aria-label="Filtra mese"></select><button class="secondary" id="export" type="button">Esporta CSV</button></div></div>
 <div id="list"><p>Nessun movimento inserito.</p></div>
 <div class="actions"><button class="secondary" id="backup" type="button">Scarica backup</button><button class="secondary" id="restore" type="button">Ripristina backup</button><input id="fileInput" type="file" accept="application/json" hidden></div>
-<div class="notice">I dati sono salvati solo nel browser di questo dispositivo. Non inserire password, dati bancari o informazioni riservate. Esporta periodicamente un backup per non perdere i dati.</div>
+<div class="notice">In modalità locale i dati restano nel browser. Con un account puoi sincronizzarli online. Non inserire password, dati bancari o informazioni riservate. Esporta periodicamente un backup per non perdere i dati.</div>
 </section>
 <footer class="small" style="text-align:center;margin:18px 0">PocketBudget non è un servizio bancario né offre consulenza finanziaria.</footer>
 </main><nav class="bottomnav" aria-label="Navigazione principale"><a href="#home" class="active" aria-current="location"><span aria-hidden="true">⌂</span>Home</a><a href="#movimenti"><span aria-hidden="true">↔</span>Movimenti</a><a href="#simulatore"><span aria-hidden="true">▤</span>Simulatore</a><a href="#analisi"><span aria-hidden="true">◔</span>Analisi</a><a href="#obiettivi"><span aria-hidden="true">◎</span>Obiettivi</a></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $=id=>document.getElementById(id), KEY='pocketbudget_release_v2';
 let state;try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){state=null}
@@ -59,7 +60,42 @@ const euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).f
 const monthNow=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const opening=()=>Number(state.opening?.[selected])||0;
 let selected=monthNow();
-function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+let activeKey=KEY,cloudUser=null,cloudReady=false,cloudVersion=null,saveChain=Promise.resolve();
+const cloud=window.supabase?.createClient('https://vjtivordrbayllrvaayy.supabase.co','sb_publishable_mTusc-thKdj54I5xoT942g_KqVltZV4');
+const status=t=>$('cloudStatus').textContent=t;
+const empty=()=>({items:[],budget:0,target:0});
+function readLocal(k){try{return JSON.parse(localStorage.getItem(k))||empty()}catch{return empty()}}
+function queueSave(){
+ if(!cloudReady||!cloudUser)return;
+ const uid=cloudUser.id,snapshot=JSON.parse(JSON.stringify(state));
+ saveChain=saveChain.then(async()=>{
+ if(!cloudReady||cloudUser?.id!==uid)return;
+ const stamp=new Date().toISOString();
+ const result=cloudVersion===null?await cloud.from('app_state').insert({user_id:uid,data:snapshot,updated_at:stamp}).select('updated_at').single():await cloud.from('app_state').update({data:snapshot,updated_at:stamp}).eq('user_id',uid).eq('updated_at',cloudVersion).select('updated_at').maybeSingle();
+ if(result.error||!result.data){cloudReady=false;status('Sincronizzazione sospesa: dati locali conservati. Scarica un backup prima di ricaricare dal cloud.');return}
+ cloudVersion=result.data.updated_at;status('Dati sincronizzati');
+ }).catch(()=>{cloudReady=false;status('Errore cloud: dati locali conservati')});
+}
+async function connectUser(user){
+ cloudReady=false;await saveChain;cloudUser=user;activeKey=KEY+':'+user.id;
+ $('cloudForm').hidden=true;$('cloudForm').style.display='none';$('cloudLogout').hidden=false;$('cloudSync').hidden=false;
+ state=readLocal(activeKey);render();status('Caricamento cloud...');
+ const result=await cloud.from('app_state').select('data,updated_at').eq('user_id',user.id).maybeSingle();
+ if(result.error){status('Cloud non disponibile: dati locali conservati');return}
+ cloudVersion=result.data?.updated_at??null;
+ if(result.data){if(localStorage.getItem(activeKey)&&JSON.stringify(state)!==JSON.stringify(result.data.data)&&!confirm('Caricare la versione cloud? Prima di confermare puoi annullare e scaricare il backup locale.')){status('Sincronizzazione sospesa');return}state=result.data.data}
+ else if(!localStorage.getItem(activeKey)){const guest=readLocal(KEY);if((guest.items.length||guest.budget||guest.target||Object.keys(guest.opening||{}).length||guest.recurring?.length)&&confirm('Importare i dati locali in questo account?'))state=guest}
+ cloudReady=true;persist();
+ const sub=await cloud.from('subscriptions').select('plan,expires_at').eq('user_id',user.id).maybeSingle();
+ if(!sub.error){const premium=sub.data?.plan==='premium'&&(!sub.data.expires_at||new Date(sub.data.expires_at)>new Date());document.querySelector('header .pill').textContent=premium?'PREMIUM ATTIVO':'ACCOUNT FREE'}
+}
+async function authAction(register){if(!cloud){status('Servizio cloud non disponibile');return}if(!$('cloudForm').reportValidity())return;try{const credentials={email:$('cloudEmail').value,password:$('cloudPassword').value};const r=register?await cloud.auth.signUp(credentials):await cloud.auth.signInWithPassword(credentials);$('cloudPassword').value='';if(r.error){status(r.error.message);return}if(r.data.session)await connectUser(r.data.user);else status('Controlla la tua email per confermare la registrazione.')}catch{status('Errore di connessione')}}
+$('cloudForm').addEventListener('submit',e=>{e.preventDefault();authAction(false)});
+$('cloudRegister').onclick=()=>authAction(true);
+$('cloudSync').onclick=()=>{if(cloudUser)connectUser(cloudUser).catch(()=>status('Errore cloud'))};
+$('cloudLogout').onclick=async()=>{await saveChain;const r=await cloud.auth.signOut();if(r.error){status(r.error.message);return}cloudReady=false;cloudUser=null;activeKey=KEY;state=readLocal(KEY);$('cloudForm').hidden=false;$('cloudForm').style.display='';$('cloudLogout').hidden=true;$('cloudSync').hidden=true;document.querySelector('header .pill').textContent='PREMIUM A VITA · 20 €';render();status('Modalità locale')};
+
+function persist(){localStorage.setItem(activeKey,JSON.stringify(state));render();if(cloudUser)queueSave()}
 function months(){let vals=[monthNow(),...Object.keys(state.opening||{}),...state.items.map(x=>x.date.slice(0,7))];return [...new Set(vals)].sort().reverse()}
 function setupMonths(){let s=$('monthFilter');s.innerHTML='';months().forEach(m=>{let o=document.createElement('option');o.value=m;o.textContent=new Date(m+'-02').toLocaleDateString('it-IT',{month:'long',year:'numeric'});s.append(o)});if(!months().includes(selected))selected=monthNow();s.value=selected}
 function renderSmart(inc,out,cats){
@@ -78,7 +114,7 @@ function renderSmart(inc,out,cats){
  if(!tips.length)tips.push('Aggiungi movimenti per ottenere suggerimenti più utili.');
  $('smartTips').replaceChildren();tips.forEach(t=>{const li=document.createElement('li');li.textContent=t;$('smartTips').append(li)});
 }
-function applyRecurring(){const now=new Date();let changed=false;for(const r of state.recurring||[]){let [y,m]=r.last.split('-').map(Number);for(let i=0;i<1200;i++){m++;if(m>12){m=1;y++}const date=new Date(y,m-1,Math.min(r.day,new Date(y,m,0).getDate()),12);if(date>now)break;const month=y+'-'+String(m).padStart(2,'0');state.items.push({description:r.description,amount:r.amount,type:r.type,category:r.category,date:date.toISOString()});r.last=month;changed=true}}if(changed)localStorage.setItem(KEY,JSON.stringify(state))}
+function applyRecurring(){const now=new Date();let changed=false;for(const r of state.recurring||[]){let [y,m]=r.last.split('-').map(Number);for(let i=0;i<1200;i++){m++;if(m>12){m=1;y++}const date=new Date(y,m-1,Math.min(r.day,new Date(y,m,0).getDate()),12);if(date>now)break;const month=y+'-'+String(m).padStart(2,'0');state.items.push({description:r.description,amount:r.amount,type:r.type,category:r.category,date:date.toISOString()});r.last=month;changed=true}}if(changed){localStorage.setItem(activeKey,JSON.stringify(state));if(cloudUser)queueSave()}}
 function renderRecurring(){const el=$('recurringList');el.replaceChildren();for(const r of state.recurring||[]){const row=document.createElement('div');row.className='row';const label=document.createElement('span');label.textContent=r.description+' · '+euro(r.amount)+' · giorno '+r.day;const btn=document.createElement('button');btn.className='secondary';btn.style.width='auto';btn.textContent='Interrompi';btn.onclick=()=>{if(confirm('Interrompere i movimenti futuri?')){state.recurring=state.recurring.filter(x=>x!==r);persist()}};row.append(label,btn);el.append(row)}if(!el.children.length)el.textContent='Nessun movimento ricorrente.'}
 function simulate(){const el=$('simResult'),raw=$('simPrice').value,p=Number(raw);if(!raw||!Number.isFinite(p)||p<=0){el.textContent='Inserisci un prezzo positivo per iniziare.';return}const items=state.items.filter(x=>x.date.slice(0,7)===selected),inc=items.filter(x=>x.type==='income').reduce((a,x)=>a+Number(x.amount),0),out=items.filter(x=>x.type==='expense').reduce((a,x)=>a+Number(x.amount),0),left=opening()+inc-out-p,limit=Number(state.budget)||0,target=Number(state.target)||0,now=new Date(),days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1;const lines=['Saldo dopo acquisto: '+euro(left),selected===monthNow()?'Budget giornaliero residuo: '+euro(Math.max(0,Math.min(left,limit>0?limit-out-p:Infinity))/days):'Budget giornaliero disponibile solo per il mese corrente.',limit>0?(out+p>limit?'Limite mensile superato di '+euro(out+p-limit):'Margine sul limite mensile: '+euro(limit-out-p)):'Nessun limite mensile impostato.',target>0?'Saldo mensile positivo rispetto all’obiettivo: '+euro(Math.max(0,inc-out-p))+' / '+euro(target):'Nessun obiettivo impostato.',left<0?'Attenzione: saldo insufficiente.':'Simulazione basata sui movimenti registrati; non considera tutte le spese future.'];el.replaceChildren();for(const line of lines){const d=document.createElement('div');d.textContent=line;d.style.marginBottom='6px';el.append(d)}}
 function render(){
@@ -111,6 +147,7 @@ $('fileInput').addEventListener('change',async e=>{let f=e.target.files[0];if(!f
 $('simPrice').addEventListener('input',simulate);
 $('report').addEventListener('click',()=>window.print());
 render();
+if(cloud)cloud.auth.getSession().then(({data,error})=>{if(error)status(error.message);else if(data.session)connectUser(data.session.user)}).catch(()=>status('Cloud non disponibile'));
 function showPage(){const names=['home','movimenti','simulatore','analisi','obiettivi'];const page=names.includes(location.hash.slice(1))?location.hash.slice(1):'home';document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==page);document.querySelectorAll('.bottomnav a').forEach(a=>{const active=a.hash==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0)}
 window.addEventListener('hashchange',showPage);showPage();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);
