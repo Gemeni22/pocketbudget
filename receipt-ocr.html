@@ -1,18 +1,52 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; worker-src blob:; connect-src https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; img-src blob: data:;"><meta name="viewport" content="width=device-width,initial-scale=1"><title> OCR PocketBudget </title></head><body>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; worker-src blob:; connect-src https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; img-src blob: data:;"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCR PocketBudget</title></head><body>
 <script>
 'use strict';
 let busy=false;
 function emit(data){parent.postMessage(data,'*');}
 function loadEngine(){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';s.crossOrigin='anonymous';s.referrerPolicy='no-referrer';s.onload=resolve;s.onerror=reject;document.head.append(s);});}
+async function prepare(file,rotation){
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('Invalid image');
+  // Upscale small receipts when practical and cap pixels for mobile memory.
+  const longest=Math.max(img.naturalWidth,img.naturalHeight);
+  const scale=Math.min(2,2600/longest,Math.sqrt(4200000/(img.naturalWidth*img.naturalHeight)),Math.max(1,1800/longest));
+  const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+  const c=document.createElement('canvas'),swap=rotation%180!==0;c.width=swap?h:w;c.height=swap?w:h;
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.translate(c.width/2,c.height/2);ctx.rotate(rotation*Math.PI/180);ctx.drawImage(img,-w/2,-h/2,w,h);ctx.resetTransform();
+  return c;
+ }finally{URL.revokeObjectURL(url);}
+}
+function contrast(canvas){
+ const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0);
+ const im=ctx.getImageData(0,0,c.width,c.height),p=im.data,hist=new Uint32Array(256),n=p.length/4;
+ for(let i=0;i<p.length;i+=4){const g=Math.round(.299*p[i]+.587*p[i+1]+.114*p[i+2]);hist[g]++;p[i]=p[i+1]=p[i+2]=g;}
+ let low=0,high=255,sum=0;
+ while(low<255&&(sum+=hist[low])<n*.015)low++;
+ sum=0;while(high>0&&(sum+=hist[high])<n*.015)high--;
+ if(high-low<25){low=0;high=255;}
+ for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,Math.round((p[i]-low)*255/(high-low))));p[i]=p[i+1]=p[i+2]=g;p[i+3]=255;}
+ ctx.putImageData(im,0,0);return c;
+}
 addEventListener('message',async event=>{
  if(event.source!==parent||busy||event.data?.kind!=='pocket-ocr'||!(event.data.file instanceof Blob))return;
- busy=true;let worker=null;
+ busy=true;let worker=null,pass=1;
  try{
-  emit({kind:'progress',status:'loading',progress:0});
-  await loadEngine();
-  worker=await Tesseract.createWorker('ita',1,{cacheMethod:'none',workerBlobURL:true,workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',logger:m=>emit({kind:'progress',status:String(m.status||''),progress:Number(m.progress)||0}),errorHandler:()=>emit({kind:'error'})});
-  const result=await worker.recognize(event.data.file);
-  emit({kind:'result',text:String(result.data.text||'')});
+  emit({kind:'progress',status:'preparing',progress:0});
+  const rotation=[0,90,180,270].includes(event.data.rotation)?event.data.rotation:0;
+  const original=await prepare(event.data.file,rotation),enhanced=contrast(original);
+  emit({kind:'progress',status:'loading',progress:0});await loadEngine();
+  worker=await Tesseract.createWorker('ita',1,{cacheMethod:'none',workerBlobURL:true,workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',logger:m=>emit({kind:'progress',status:String(m.status||''),progress:Number(m.progress)||0,pass}),errorHandler:()=>{}});
+  await worker.setParameters({tessedit_pageseg_mode:Tesseract.PSM.SINGLE_BLOCK,preserve_interword_spaces:'1'});
+  const first=(await worker.recognize(enhanced)).data;
+  const results=[{text:String(first.text||''),confidence:Number(first.confidence)||0}];
+  // A second pass uses the unmodified image and automatic page segmentation if the first is weak.
+  if(first.confidence<83||!/\b(?:TOTALE|DA PAGARE|IMPORTO TOTALE)\b[\s\S]{0,80}\d+[,.]\s*\d{2}/i.test(first.text||'')){
+   pass=2;try{await worker.setParameters({tessedit_pageseg_mode:Tesseract.PSM.AUTO});const second=(await worker.recognize(original)).data;results.push({text:String(second.text||''),confidence:Number(second.confidence)||0});}catch(e){}
+  }
+  emit({kind:'result',results});
  }catch(err){emit({kind:'error'});}finally{if(worker)try{await worker.terminate();}catch(e){}busy=false;}
 });
 </script></body></html>
