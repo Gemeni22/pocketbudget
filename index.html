@@ -63,7 +63,12 @@ button{background:var(--green);color:#082015;font-weight:750;border:0;cursor:poi
 <div class="actions"><button class="secondary" id="backup" type="button">Scarica backup</button><button class="secondary" id="restore" type="button">Ripristina backup</button><input id="fileInput" type="file" accept="application/json" hidden></div>
 <div class="notice">I dati sono salvati solo nel browser di questo dispositivo. Non inserire password, dati bancari o informazioni riservate. Esporta periodicamente un backup per non perdere i dati.</div>
 </section>
-<footer class="small" style="text-align:center;margin:18px 0">PocketBudget non è un servizio bancario né offre consulenza finanziaria.</footer>
+<footer class="small" style="text-align:center;margin:18px 0">PocketBudget non è un servizio bancario né offre consulenza finanziaria.
+<nav aria-label="Informazioni legali" style="display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin-top:8px">
+<a href="./privacy.html#privacy" style="color:var(--blue);padding:10px 0">Privacy</a>
+<a href="./privacy.html#cookie" style="color:var(--blue);padding:10px 0">Cookie</a>
+<a href="./privacy.html#condizioni" style="color:var(--blue);padding:10px 0">Condizioni d’uso</a>
+</nav></footer>
 </main><nav class="bottomnav" aria-label="Navigazione principale"><a href="#home" class="active" aria-current="location"><span aria-hidden="true">⌂</span>Home</a><a href="#movimenti"><span aria-hidden="true">↔</span>Movimenti</a><a href="#simulatore"><span aria-hidden="true">▤</span>Simulatore</a><a href="#analisi"><span aria-hidden="true">◔</span>Analisi</a><a href="#obiettivi"><span aria-hidden="true">◎</span>Obiettivi</a></nav>
 <script>
 const $=id=>document.getElementById(id), KEY='pocketbudget_release_v2';
